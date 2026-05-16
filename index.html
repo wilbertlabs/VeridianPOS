@@ -440,12 +440,9 @@
   /* ── Kasir layout responsive ── */
   .kasir-left-panel {
     overflow: hidden;
+    min-height: 0;
   }
-  @media (max-width: 1023px) {
-    .kasir-left-panel {
-      overflow: visible;
-    }
-  }
+
   #kasir-layout {
     display: grid;
     grid-template-columns: 1fr 340px;
@@ -455,34 +452,91 @@
   @media (max-width: 1279px) {
     #kasir-layout { grid-template-columns: 1fr 300px; }
   }
+
+  /* ── Mobile Kasir: Tab switcher ── */
   @media (max-width: 1023px) {
     #page-kasir {
-      height: auto !important;
-      overflow: visible !important;
-      overflow-y: auto !important;
-      -webkit-overflow-scrolling: touch;
+      height: calc(100vh - 4rem) !important;
+      overflow: hidden !important;
+      display: flex;
+      flex-direction: column;
     }
+
+    /* Tab bar */
+    #kasir-tabs {
+      display: flex !important;
+      flex-shrink: 0;
+    }
+
     #kasir-layout {
       grid-template-columns: 1fr;
-      height: auto;
+      grid-template-rows: 1fr;
+      display: flex;
+      height: 0;
+      flex: 1;
+      gap: 0;
+      padding: 0.75rem !important;
     }
-    #kasir-layout > div:first-child {
-      overflow: visible;
-      height: auto;
+
+    /* Panels fill full height, toggled by JS */
+    #kasir-panel-produk,
+    #kasir-panel-cart {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
     }
+    #kasir-panel-produk.kasir-active,
+    #kasir-panel-cart.kasir-active {
+      display: flex;
+    }
+
+    .kasir-left-panel {
+      overflow: hidden;
+      height: 100%;
+    }
+
     #product-grid {
-      overflow-y: visible;
-      max-height: none;
-      height: auto;
+      overflow-y: auto;
+      flex: 1;
     }
+
     #cart-panel {
-      max-height: none;
-      overflow: visible;
+      height: 100%;
+      overflow: hidden;
     }
+
     #cart-items {
-      overflow-y: visible;
-      max-height: none;
+      overflow-y: auto;
+      flex: 1;
     }
+
+    /* Cart badge on tab */
+    #kasir-tab-cart .cart-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #005440;
+      color: #fff;
+      border-radius: 9999px;
+      font-size: .65rem;
+      font-weight: 800;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      margin-left: 4px;
+      line-height: 1;
+    }
+    #kasir-tab-cart .cart-badge:empty,
+    #kasir-tab-cart .cart-badge[data-count="0"] {
+      display: none;
+    }
+  }
+
+  /* Desktop: hide tab bar */
+  #kasir-tabs {
+    display: none;
   }
 
   /* ── Print ── */
@@ -677,10 +731,26 @@
 
   <!-- ═══ PAGE: KASIR ═══════════════════════════════════════════ -->
   <div id="page-kasir" class="page" style="height:calc(100vh - 4rem); overflow:hidden;">
+
+    <!-- Mobile tab switcher (hidden on desktop via CSS) -->
+    <div id="kasir-tabs" class="bg-white border-b border-slate-200 flex gap-0 flex-shrink-0">
+      <button id="kasir-tab-produk" onclick="switchKasirTab('produk')"
+        class="flex-1 py-3 text-sm font-bold flex items-center justify-center gap-1.5 border-b-2 border-primary text-primary transition-all">
+        <span class="material-symbols-outlined text-[18px]">storefront</span>
+        Produk
+      </button>
+      <button id="kasir-tab-cart" onclick="switchKasirTab('cart')"
+        class="flex-1 py-3 text-sm font-bold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-400 transition-all">
+        <span class="material-symbols-outlined text-[18px]">shopping_cart</span>
+        Keranjang
+        <span class="cart-badge" id="kasir-cart-badge" data-count="0"></span>
+      </button>
+    </div>
+
     <div id="kasir-layout" class="p-4 h-full">
 
       <!-- Left: Products -->
-      <div class="flex flex-col gap-3 kasir-left-panel">
+      <div id="kasir-panel-produk" class="kasir-panel flex flex-col gap-3 kasir-left-panel kasir-active">
         <!-- Search + filter -->
         <div class="flex flex-col sm:flex-row gap-2">
           <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 flex-1">
@@ -696,7 +766,8 @@
       </div>
 
       <!-- Right: Cart -->
-      <div id="cart-panel" class="bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <div id="kasir-panel-cart" class="kasir-panel flex flex-col">
+      <div id="cart-panel" class="bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden flex-1">
         <div class="p-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
           <h3 class="font-bold brand-font text-on-surface">Keranjang</h3>
           <button onclick="cart=[];updateCart();" class="text-xs text-red-500 hover:underline font-semibold">Hapus Semua</button>
@@ -726,6 +797,7 @@
             Proses Pembayaran
           </button>
         </div>
+      </div>
       </div>
 
     </div>
@@ -1134,6 +1206,45 @@
   function closeSidebar() {
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('sidebar-overlay').classList.remove('open');
+  }
+
+  // ── Kasir tab switcher (mobile) ──
+  function switchKasirTab(tab) {
+    const panels = document.querySelectorAll('.kasir-panel');
+    panels.forEach(p => p.classList.remove('kasir-active'));
+
+    const tabBtns = document.querySelectorAll('#kasir-tabs button');
+    tabBtns.forEach(b => {
+      b.classList.remove('border-primary', 'text-primary');
+      b.classList.add('border-transparent', 'text-slate-400');
+    });
+
+    const activePanel = document.getElementById('kasir-panel-' + tab);
+    if (activePanel) activePanel.classList.add('kasir-active');
+
+    const activeBtn = document.getElementById('kasir-tab-' + tab);
+    if (activeBtn) {
+      activeBtn.classList.remove('border-transparent', 'text-slate-400');
+      activeBtn.classList.add('border-primary', 'text-primary');
+    }
+  }
+
+  // ── Update cart badge ──
+  function updateKasirCartBadge() {
+    const badge = document.getElementById('kasir-cart-badge');
+    if (!badge) return;
+    const count = (window.cart || []).reduce((s, i) => s + i.qty, 0);
+    badge.textContent = count > 0 ? count : '';
+    badge.dataset.count = count;
+  }
+
+  // Patch updateCart to also update badge
+  const _origUpdateCart = window.updateCart;
+  if (typeof _origUpdateCart === 'function') {
+    window.updateCart = function() {
+      _origUpdateCart();
+      updateKasirCartBadge();
+    };
   }
 
   // ── Topbar date ──
